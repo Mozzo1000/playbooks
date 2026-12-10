@@ -1,3 +1,4 @@
 inventory.ini
 secrets.yml
 group_vars
+versions.yml

@@ -1,0 +1,9 @@
+# Copy to versions.yml (gitignored) and set the real versions.
+vars:
+  pangolin_version: "x.y.z"
+  gerbil_version: "x.y.z"
+  traefik_version: "vx.y.z"
+  badger_version: "vx.y.z"
+  newt_version: "x.y.z"
+  newt_sha256: "sha256sum of newt_linux_amd64 from the release page"
+  runner_version: "x.y.z"

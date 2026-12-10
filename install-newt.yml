@@ -1,26 +1,24 @@
-# Install or upgrade the Pangolin Newt client. To upgrade: change `version` and
-# `newt_sha256` (sha256sum of newt_linux_amd64 from the release page).
+# Install or upgrade the Pangolin Newt client. To upgrade: change `newt_version` and
+# `newt_sha256` in versions.yml (sha256sum of newt_linux_amd64 from the release page).
 #   vall apply install-newt.yml -l GROUP --ask-become-pass
 name: install-newt
 hosts: all
 sudo: true
-vars:
-  version: "1.13.0"
-  newt_sha256: 81db0bc6e303d78419f7be23bc87ce0fdef064758f84e3223f3c3d3f588f1a1c
 steps:
-  - name: download Newt {{ version }}
+  - include: versions.yml
+  - name: download Newt {{ newt_version }}
     file.get-url:
-      url: "https://github.com/fosrl/newt/releases/download/{{ version }}/newt_linux_amd64"
+      url: "https://github.com/fosrl/newt/releases/download/{{ newt_version }}/newt_linux_amd64"
       dest: /tmp/newt
       sha256: "{{ newt_sha256 }}"
       mode: "0755"
-    unless: /usr/local/bin/newt --version 2>&1 | grep -qF "{{ version }}"
-  - name: install Newt {{ version }} and restart newt.service
+    unless: /usr/local/bin/newt --version 2>&1 | grep -qF "{{ newt_version }}"
+  - name: install Newt {{ newt_version }} and restart newt.service
     run: |
       set -e
       install -m 0755 /tmp/newt /usr/local/bin/newt
       systemctl restart newt
-    unless: /usr/local/bin/newt --version 2>&1 | grep -qF "{{ version }}"
+    unless: /usr/local/bin/newt --version 2>&1 | grep -qF "{{ newt_version }}"
     changed_when: always
   - name: show installed version
     run: /usr/local/bin/newt --version

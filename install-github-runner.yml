@@ -1,13 +1,13 @@
 # Self-hosted GitHub Actions runner (runs as user `runner`, systemd service).
 #   vall apply install-github-runner.yml -l runners --ask-become-pass -e github_repo=OWNER/REPO
+# runner_version is set in versions.yml.
 # github_token (group_vars/all.yml) must be a *registration token*, which expires after
 # 1 hour: gh api -X POST repos/OWNER/REPO/actions/runners/registration-token --jq .token
 name: install-github-runner
 hosts: runners
 sudo: true
-vars:
-  runner_version: "2.327.1"
 steps:
+  - include: versions.yml
   - ghrunner.install:
       url: "https://github.com/{{ github_repo }}"
       token: "{{ github_token }}"

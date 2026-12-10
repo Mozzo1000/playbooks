@@ -1,0 +1,86 @@
+# Update a self-hosted Pangolin stack (pangolin + gerbil + traefik + the Badger
+# plugin) following https://docs.pangolin.net/self-host/how-to-update
+#
+# Versions live in versions.yml (gitignored); edit them there or override with -e. Then:
+#   vall apply update-pangolin.yml -i inventory.ini -u USERNAME --ask-become-pass
+#   vall apply update-pangolin.yml -i inventory.ini -u USERNAME --ask-become-pass -e pangolin_version=1.20.0
+#
+# Look up current stable versions on the GitHub releases pages of fosrl/pangolin,
+# fosrl/gerbil, fosrl/badger and traefik/traefik. Step through major versions
+# one at a time rather than jumping several at once.
+#
+# What it does, in order:
+#   1. full backup (compose files, image IDs, and the ./config volume: database,
+#      certificates, traefik config) = your manual rollback point
+#   2. set the Badger plugin version in config/traefik/traefik_config.yml
+#      and check that it really changed (Pangolin's own auto-edit fails silently)
+#   3. update pangolin, then gerbil, then traefik, one at a time. Each is a safe
+#      update: snapshot, pull, recreate, health check, automatic rollback of that
+#      service if it is unhealthy. A failure stops the run.
+#
+# Runs only on the hosts in the [pangolin] group of inventory.ini.
+#
+# Preview only (changes nothing): add `dry_run: true` to the docker.update steps.
+#
+# Manual rollback of everything (config included) after a bad update:
+#   vall docker backups pangolin -i inventory.ini -l pangolin -u USERNAME --sudo --ask-become-pass
+#   vall docker rollback pangolin to=<oldest-timestamp-of-this-run> volumes=true  (same flags)
+name: update-pangolin
+hosts: pangolin
+sudo: true
+vars:
+  # ---- where Pangolin lives on the server ----------------------------------
+  # docker_stacks_dir is NOT set here: define it in your (vaulted) vars for the
+  # host, e.g. `vall vault edit group_vars/vps.yml` and add
+  #     docker_stacks_dir: /path/that/contains/the/pangolin/folder
+  # The project is <docker_stacks_dir>/<pangolin_project>. Without it, vall
+  # refuses to start ("undefined variable") before connecting anywhere.
+  pangolin_project: pangolin
+  # image names (change for the enterprise/postgres variants, e.g. a tag suffix)
+  pangolin_image: fosrl/pangolin
+  gerbil_image: fosrl/gerbil
+  traefik_image: traefik
+  # health check wait (seconds) per service; pangolin may run DB migrations
+  pangolin_wait: 180
+steps:
+  - include: versions.yml
+
+  - name: backup compose files, images and ./config before touching anything
+    docker.backup: {project: "{{ pangolin_project }}", backup_volumes: true, keep: 10}
+
+  - name: set Badger to {{ badger_version }} in traefik_config.yml
+    run: |
+      set -e
+      f="{{ docker_stacks_dir }}/{{ pangolin_project }}/config/traefik/traefik_config.yml"
+      test -f "$f"
+      sed -i.bak-vall '/moduleName:.*fosrl\/badger/{n;s/version:.*/version: "{{ badger_version }}"/}' "$f"
+    changed_when: always
+
+  - name: verify the Badger version is now {{ badger_version }}
+    run: |
+      f="{{ docker_stacks_dir }}/{{ pangolin_project }}/config/traefik/traefik_config.yml"
+      grep -A2 'fosrl/badger' "$f" | grep -q '{{ badger_version }}' || { echo "Badger version line not updated in $f (check its layout)"; exit 1; }
+
+  - name: update pangolin to {{ pangolin_version }}
+    docker.update:
+      project: "{{ pangolin_project }}"
+      image: "pangolin={{ pangolin_image }}:{{ pangolin_version }}"
+      wait: "{{ pangolin_wait }}"
+      keep: 10
+
+  - name: update gerbil to {{ gerbil_version }}
+    docker.update:
+      project: "{{ pangolin_project }}"
+      image: "gerbil={{ gerbil_image }}:{{ gerbil_version }}"
+      wait: 90
+      keep: 10
+
+  - name: update traefik to {{ traefik_version }}
+    docker.update:
+      project: "{{ pangolin_project }}"
+      image: "traefik={{ traefik_image }}:{{ traefik_version }}"
+      wait: 90
+      keep: 10
+
+  - name: show the result
+    docker.ps: {project: "{{ pangolin_project }}"}
