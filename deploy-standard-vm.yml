@@ -1,6 +1,12 @@
-- import_playbook: update.yml
-- import_playbook: deploy-ssh-key.yml
-- import_playbook: install-apps.yml
-- import_playbook: install-docker.yml
-- import_playbook: install-newt.yml
-- import_playbook: add-aliases.yml
+# Standard setup for a new VM. Included runbooks bring their own vars: (e.g. the Newt version).
+#   vall apply deploy-standard-vm.yml -u USERNAME -l HOST --ask-become-pass
+name: deploy-standard-vm
+hosts: all
+sudo: true
+steps:
+  - include: update.yml
+  - include: deploy-ssh-key.yml
+  - include: install-apps.yml
+  - include: install-docker.yml
+  - include: install-newt.yml
+  - include: add-aliases.yml

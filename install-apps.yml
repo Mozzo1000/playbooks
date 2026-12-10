@@ -1,10 +1,6 @@
-- hosts: all
-  become: yes
-  tasks:
-    - name: Update apt cache and make sure necessary apps are installed
-      apt:
-        name: "{{ item }}"
-        update_cache: yes
-      loop:
-        - btop
-        - qemu-guest-agent
+name: install-apps
+hosts: all
+sudo: true
+steps:
+  - apt.update: {cache_valid_time: 3600}
+  - apt.install: [btop, qemu-guest-agent, nala]

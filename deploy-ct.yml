@@ -1,0 +1,31 @@
+# Create a Proxmox LXC container through the Proxmox API (from this machine; no SSH to the host).
+#   vall apply deploy-ct.yml -l pve1 -e node=pve1 -e ct_hostname=test-container
+# Optional: -e ct_vmid=200 -e ct_template=... -e ct_ip=192.168.1.100/24 -e ct_gw=192.168.1.1
+# The inventory host only supplies proxmox_url / proxmox_token_id / proxmox_token_secret
+# (group_vars/proxmox.yml, vault-encrypted).
+name: deploy-ct
+hosts: proxmox
+vars:
+  ct_template: debian-12-standard_12.7-1_amd64.tar.zst
+  ct_vmid: "200"
+  ct_cores: "1"
+  ct_memory: "512"
+  ct_disk: "10"
+  ct_storage: local-lvm
+  ct_ip: 192.168.1.100/24
+  ct_gw: 192.168.1.1
+steps:
+  - proxmox.lxc-create:
+      node: "{{ node }}"
+      hostname: "{{ ct_hostname }}"
+      vmid: "{{ ct_vmid }}"
+      template: "local:vztmpl/{{ ct_template }}"
+      storage: "{{ ct_storage }}"
+      disk: "{{ ct_disk }}"
+      memory: "{{ ct_memory }}"
+      cores: "{{ ct_cores }}"
+      net: "name=eth0,bridge=vmbr0,firewall=1,gw={{ ct_gw }},ip={{ ct_ip }},type=veth"
+      ssh_keys: "{{ pubkey }}"
+      unprivileged: "true"
+      onboot: "true"
+      start: "true"

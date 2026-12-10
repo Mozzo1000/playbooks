@@ -1,28 +1,11 @@
-- name: Add aliases to user's bash_aliases
-  hosts: all
-  become: true
-  vars_files:
-    - secrets.yml
-  vars:
-    alias_file: "/home/{{ target_user }}/.bash_aliases"
-    custom_aliases:
-      - 'alias update="sudo apt update && sudo apt upgrade"'
-
-  tasks:
-    - name: Ensure .bash_aliases exists
-      file:
-        path: "{{ alias_file }}"
-        state: touch
-        owner: "{{ target_user }}"
-        group: "{{ target_user }}"
-        mode: '0644'
-
-    - name: Add custom aliases to bash_aliases
-      lineinfile:
-        path: "{{ alias_file }}"
-        line: "{{ item }}"
-        state: present
-        insertafter: EOF
-        owner: "{{ target_user }}"
-        group: "{{ target_user }}"
-      loop: "{{ custom_aliases }}"
+# Add aliases to the target user's ~/.bash_aliases (target_user comes from group_vars/all.yml).
+name: add-aliases
+hosts: all
+sudo: true
+steps:
+  - name: ensure .bash_aliases exists
+    run: install -o "{{ target_user }}" -g "{{ target_user }}" -m 0644 /dev/null "/home/{{ target_user }}/.bash_aliases"
+    creates: "/home/{{ target_user }}/.bash_aliases"
+  - file.line:
+      path: "/home/{{ target_user }}/.bash_aliases"
+      line: 'alias update="sudo apt update && sudo apt upgrade"'

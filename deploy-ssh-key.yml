@@ -1,61 +1,21 @@
-- name: Deploy SSH key to servers
-  hosts: all
-  become: true
-  vars:
-    ssh_public_key: "{{ lookup('file', 'keys/id_rsa.pub') }}"
-    ssh_config_path: "/etc/ssh/sshd_config"
-    cloud_init_path: "/etc/ssh/sshd_config.d/50-cloud-init.conf" # In Ubuntu 24.04, there is conflicting configuration in this file
-  vars_files:
-    - secrets.yml
-
-  tasks:
-    - name: Ensure .ssh directory exists
-      file:
-        path: "/home/{{ target_user }}/.ssh"
-        state: directory
-        mode: '0700'
-        owner: "{{ target_user }}"
-        group: "{{ target_user }}"
-
-    - name: Deploy SSH public key
-      authorized_key:
-        user: "{{ target_user }}"
-        state: present
-        key: "{{ ssh_public_key }}"
-
-    - name: Set PubkeyAuthentication to yes
-      lineinfile:
-        path: "{{ ssh_config_path }}"
-        regexp: '^#?PubkeyAuthentication\s+'
-        line: 'PubkeyAuthentication yes'
-        state: present
-        validate: '/usr/sbin/sshd -t -f %s'
-
-    - name: Disable root login over SSH
-      lineinfile:
-        path: "{{ ssh_config_path }}"
-        regexp: '^#?PermitRootLogin\s+'
-        line: 'PermitRootLogin no'
-        state: present
-        validate: '/usr/sbin/sshd -t -f %s'
-    
-    - name: Disable PasswordAuthentication
-      lineinfile:
-        path: "{{ ssh_config_path }}"
-        regexp: '^#?PasswordAuthentication\s+'
-        line: 'PasswordAuthentication no'
-        state: present
-        validate: '/usr/sbin/sshd -t -f %s'
-
-    - name: Disable PasswordAuthentication in 50-cloud-init.conf
-      lineinfile:
-        path: "{{ cloud_init_path }}"
-        regexp: '^#?PasswordAuthentication\s+'
-        line: 'PasswordAuthentication no'
-        state: present
-        validate: '/usr/sbin/sshd -t -f %s'
-
-    - name: Restart SSH service to apply changes
-      service:
-        name: ssh
-        state: restarted
+# Deploy the public key from `pubkey` (group_vars/all.yml) to target_user and
+# harden sshd: key auth only, no root login.
+# Keep a second session open when you run this on a host you cannot reach otherwise.
+name: deploy-ssh-key
+hosts: all
+sudo: true
+steps:
+  - name: ensure .ssh directory exists
+    run: install -d -m 0700 -o "{{ target_user }}" -g "{{ target_user }}" "/home/{{ target_user }}/.ssh"
+    creates: "/home/{{ target_user }}/.ssh"
+  - ssh.authorized-key: {user: "{{ target_user }}", key: "{{ pubkey }}"}
+  # Ubuntu 24.04 cloud images ship a conflicting setting here. Skipped if the file is absent.
+  - name: disable PasswordAuthentication in 50-cloud-init.conf
+    file.line:
+      path: /etc/ssh/sshd_config.d/50-cloud-init.conf
+      match: '^#?PasswordAuthentication\s+'
+      line: PasswordAuthentication no
+    only_if: test -f /etc/ssh/sshd_config.d/50-cloud-init.conf
+  - ssh.sshd-config: {option: PubkeyAuthentication, value: "yes"}
+  - ssh.sshd-config: {option: PermitRootLogin, value: "no"}
+  - ssh.sshd-config: {option: PasswordAuthentication, value: "no", reload: true}

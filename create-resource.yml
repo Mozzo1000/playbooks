@@ -1,0 +1,17 @@
+# Publish a service through Pangolin (replaces create_resource.sh).
+#   vall apply create-resource.yml -l pangolin -e name="My App" -e domain=example.com \
+#     -e subdomain=myapp -e site=SITE -e target_ip=192.168.1.100 -e target_port=8080
+# Connection settings (pangolin_url, pangolin_org, pangolin_api_key) live in
+# group_vars/pangolin.yml, vault-encrypted. Sites and domains are given by name.
+name: create-resource
+hosts: pangolin
+vars:
+  subdomain: ""
+steps:
+  - pangolin.resource-create:
+      name: "{{ name }}"
+      domain: "{{ domain }}"
+      subdomain: "{{ subdomain }}"
+      site: "{{ site }}"
+      target_ip: "{{ target_ip }}"
+      target_port: "{{ target_port }}"

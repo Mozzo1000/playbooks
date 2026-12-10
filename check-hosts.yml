@@ -1,45 +1,15 @@
----
-- name: Check if hosts are up and responsive
-  hosts: all
-  gather_facts: no
-  vars:
-    ansible_timeout: 10
-
-  tasks:
-    - name: Check if host is reachable via ping
-      ansible.builtin.ping:
-      register: ping_result
-      ignore_errors: yes
-      timeout: "{{ ansible_timeout }}"
-
-    - name: Gather basic system info for reachable hosts
-      ansible.builtin.setup:
-        gather_subset:
-          - "!all"
-          - "!any"
-          - network
-          - system
-      register: facts
-      when: ping_result is succeeded
-      ignore_errors: yes
-
-    - name: Run uptime command
-      ansible.builtin.shell: uptime
-      register: uptime_output
-
-    - name: Display system information
-      ansible.builtin.debug:
-        msg: |
-          Host: {{ inventory_hostname }}
-          OS: {{ ansible_distribution }} {{ ansible_distribution_version }}
-          Kernel: {{ ansible_kernel }}
-          Architecture: {{ ansible_architecture }}
-          IP Address: {{ ansible_default_ipv4.address | default('N/A') }}
-          Uptime: {{ uptime_output.stdout }}
-      when: ping_result is succeeded and facts is succeeded
-
-  post_tasks:
-    - name: Summary - Count reachable hosts
-      ansible.builtin.debug:
-        msg: "Summary: {{ ansible_play_hosts_all | length }} total hosts, {{ groups['all'] | intersect(ansible_play_hosts) | length }} reachable"
-      run_once: true
+# Check that hosts are up and show basic system info (no sudo needed).
+#   vall apply check-hosts.yml -u USERNAME [-l GROUP]
+# For a plain reachability check, `vall ping` is enough.
+name: check-hosts
+hosts: all
+steps:
+  - name: system info
+    run: |
+      . /etc/os-release
+      echo "OS: $PRETTY_NAME"
+      echo "Kernel: $(uname -r)"
+      echo "Architecture: $(uname -m)"
+      echo "IP: $(hostname -I | awk '{print $1}')"
+      echo "Uptime: $(uptime -p)"
+    changed_when: never

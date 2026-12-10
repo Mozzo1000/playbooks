@@ -1,0 +1,19 @@
+# Deploy a script that sends an ntfy notification when a host needs a reboot (checked every 15 min).
+# ntfy_topic comes from group_vars/all.yml.
+name: reboot-notify
+hosts: all
+sudo: true
+steps:
+  - apt.install: curl
+  - file.copy:
+      src: files/notify-reboot.sh.tpl
+      dest: /usr/local/bin/notify-reboot-required.sh
+      mode: "0755"
+      template: true
+  - cron.present:
+      name: reboot-notify
+      schedule: "*/15 * * * *"
+      job: /usr/local/bin/notify-reboot-required.sh
+      user: root
+  - name: reset notification state
+    run: rm -f /tmp/reboot-notification-sent

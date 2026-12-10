@@ -1,42 +1,21 @@
-- name: Install Docker CE on Ubuntu
-  hosts: all
-  become: true
-  vars_files:
-    - secrets.yml
-
-  tasks:
-    - name: Install required dependencies
-      apt:
-        name:
-          - apt-transport-https
-          - ca-certificates
-          - software-properties-common
-        state: present
-        update_cache: true
-
-    - name: Add Docker's official GPG key
-      ansible.builtin.shell: |
-        curl -fsSL https://download.docker.com/linux/ubuntu/gpg |
-        gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
-      args:
-        creates: /usr/share/keyrings/docker-archive-keyring.gpg
-
-    - name: Add Docker repository
-      ansible.builtin.shell: |
-        echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] \
-        https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" |
-        tee /etc/apt/sources.list.d/docker.list > /dev/null
-      args:
-        creates: /etc/apt/sources.list.d/docker.list
-
-    - name: Update APT and install Docker CE
-      apt:
-        name: docker-ce
-        state: present
-        update_cache: true
-
-    - name: Add user to Docker group
-      user:
-        name: "{{ target_user }}"
-        groups: docker
-        append: yes
+# Docker CE from Docker's apt repository (Ubuntu). target_user is added to the docker group.
+name: install-docker
+hosts: all
+sudo: true
+steps:
+  - apt.install: [apt-transport-https, ca-certificates, curl, gnupg]
+  - name: add Docker's signing key
+    run: |
+      set -e
+      install -m 0755 -d /etc/apt/keyrings
+      [ -s /etc/apt/keyrings/docker.gpg ] || curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+      chmod a+r /etc/apt/keyrings/docker.gpg
+  - name: add Docker's apt repository
+    run: |
+      set -e
+      . /etc/os-release
+      echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $VERSION_CODENAME stable" > /etc/apt/sources.list.d/docker.list
+  - apt.update: {}
+  - apt.install: docker-ce
+  - name: add {{ target_user }} to the docker group
+    run: usermod -aG docker "{{ target_user }}"

@@ -1,61 +1,26 @@
----
-- name: Install or upgrade Newt client
-  hosts: all
-  become: true
-  vars:
-    version: "1.11.0"
-    newt_url: "https://github.com/fosrl/newt/releases/download/{{version}}/newt_linux_amd64"
-    newt_dest: "/usr/local/bin/newt"
-
-  tasks:
-    - name: Check if Newt binary exists
-      stat:
-        path: "{{ newt_dest }}"
-      register: newt_binary
-
-    - name: Get installed Newt version (if present)
-      command: "{{ newt_dest }} --version"
-      register: installed_version_raw
-      when: newt_binary.stat.exists
-      changed_when: false
-      failed_when: false
-
-    - name: Extract installed version number
-      set_fact:
-        installed_version_clean: "{{ installed_version_raw.stdout | regex_search('([0-9]+\\.[0-9]+\\.[0-9]+)', '\\1') }}"
-      when: newt_binary.stat.exists
-
-    - name: Decide if Newt needs updating
-      set_fact:
-        update_newt: "{{ (not newt_binary.stat.exists) or (installed_version_clean is not defined) or (installed_version_clean != version) }}"
-
-    - name: Download Newt {{ version }} binary
-      get_url:
-        url: "{{ newt_url }}"
-        dest: /tmp/newt
-        mode: "0755"
-      when: update_newt
-
-    - name: Install or replace Newt binary
-      copy:
-        src: /tmp/newt
-        dest: "{{ newt_dest }}"
-        mode: "0755"
-        force: yes
-        remote_src: true
-      when: update_newt
-
-    - name: Verify Newt installation
-      command: "{{ newt_dest }} --version"
-      register: newt_ver
-      changed_when: false
-
-    - name: Show installed Newt version
-      debug:
-        msg: "Newt version installed: {{ newt_ver.stdout }}"
-
-    - name: Restart newt.service if Newt was updated
-      service:
-        name: newt
-        state: restarted
-      when: update_newt
+# Install or upgrade the Pangolin Newt client. To upgrade: change `version` and
+# `newt_sha256` (sha256sum of newt_linux_amd64 from the release page).
+#   vall apply install-newt.yml -l GROUP --ask-become-pass
+name: install-newt
+hosts: all
+sudo: true
+vars:
+  version: "1.13.0"
+  newt_sha256: 81db0bc6e303d78419f7be23bc87ce0fdef064758f84e3223f3c3d3f588f1a1c
+steps:
+  - name: download Newt {{ version }}
+    file.get-url:
+      url: "https://github.com/fosrl/newt/releases/download/{{ version }}/newt_linux_amd64"
+      dest: /tmp/newt
+      sha256: "{{ newt_sha256 }}"
+      mode: "0755"
+    unless: /usr/local/bin/newt --version 2>&1 | grep -qF "{{ version }}"
+  - name: install Newt {{ version }} and restart newt.service
+    run: |
+      set -e
+      install -m 0755 /tmp/newt /usr/local/bin/newt
+      systemctl restart newt
+    unless: /usr/local/bin/newt --version 2>&1 | grep -qF "{{ version }}"
+    changed_when: always
+  - name: show installed version
+    run: /usr/local/bin/newt --version
