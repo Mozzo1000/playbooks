@@ -88,6 +88,10 @@ either restore those files from your own backup or recreate them as below.
    - `group_vars/pangolin.yml`: `pangolin_url`, `pangolin_org`, `pangolin_api_key`
      (`create-resource.yml`), plus `docker_stacks_dir` for `update-pangolin.yml`
      (see the header of that runbook)
+   - `group_vars/all.yml` (or a group file): `newt_endpoint` (your Pangolin URL). Each Newt
+     site in Pangolin has its own ID and secret, so put `newt_id` and `newt_secret` in
+     `host_vars/HOST.yml` (`vall vault create host_vars/HOST.yml`), one file per host
+     (`install-newt.yml`)
 6. **Test with something harmless:**
    ```
    vall ping -i inventory.ini -u USERNAME                  # reachability, OS, uptime

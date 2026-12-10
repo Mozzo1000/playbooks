@@ -1,6 +1,11 @@
-# Install or upgrade the Pangolin Newt client. To upgrade: change `newt_version` and
-# `newt_sha256` in versions.yml (sha256sum of newt_linux_amd64 from the release page).
+# Install or upgrade the Pangolin Newt client and run it as newt.service.
+# Needs newt_endpoint, newt_id and newt_secret in your vaulted vars: see README
+# ("Newt"). The secret goes into /etc/newt/newt.env (mode 0600), never into the unit file.
+# To upgrade: change `newt_version` and `newt_sha256` in versions.yml (sha256sum of
+# newt_linux_amd64 from the release page).
 #   vall apply install-newt.yml -l GROUP --ask-become-pass
+# After changing newt_id/newt_secret/newt_endpoint, apply the runbook and then run:
+#   vall systemd restart newt -l HOST --sudo
 name: install-newt
 hosts: all
 sudo: true
@@ -13,6 +18,32 @@ steps:
       sha256: "{{ newt_sha256 }}"
       mode: "0755"
     unless: /usr/local/bin/newt --version 2>&1 | grep -qF "{{ newt_version }}"
+  - name: create /etc/newt
+    run: install -d -m 0700 /etc/newt
+  - name: write Newt credentials
+    file.copy:
+      src: files/newt.env.tpl
+      dest: /etc/newt/newt.env
+      mode: "0600"
+      template: true
+  - name: install newt.service
+    systemd.unit-install:
+      name: newt.service
+      enable: true
+      content: |
+        [Unit]
+        Description=Newt VPN
+        After=network-online.target
+        Wants=network-online.target
+
+        [Service]
+        EnvironmentFile=/etc/newt/newt.env
+        ExecStart=/usr/local/bin/newt --id ${NEWT_ID} --secret ${NEWT_SECRET} --endpoint ${PANGOLIN_ENDPOINT}
+        Restart=always
+        User={{ target_user }}
+
+        [Install]
+        WantedBy=multi-user.target
   - name: install Newt {{ newt_version }} and restart newt.service
     run: |
       set -e
@@ -20,5 +51,7 @@ steps:
       systemctl restart newt
     unless: /usr/local/bin/newt --version 2>&1 | grep -qF "{{ newt_version }}"
     changed_when: always
+  - name: make sure newt.service is running
+    systemd.start: newt
   - name: show installed version
     run: /usr/local/bin/newt --version

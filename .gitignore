@@ -2,3 +2,4 @@ inventory.ini
 secrets.yml
 group_vars
 versions.yml
+host_vars
